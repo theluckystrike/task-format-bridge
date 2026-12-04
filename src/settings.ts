@@ -13,7 +13,24 @@ export class TaskFormatBridgeSettingTab extends PluginSettingTab {
  productSettingDefinitions(): SettingDefinitionItem[] {
   return [
    { name: 'Preview before conversion', desc: 'Choose a target from the command palette. Review the before and after text. Changed source text makes a preview expire.' },
-   { name: 'Pro catalog value', visible: () => !this.plugin.pro || proNoticeKind(this.plugin.pro) === 'pitch', render: (setting: Setting) => { setting.settingEl.empty(); renderProValueCard(setting.settingEl, { pluginId: 'task-format-bridge', surface: 'settings', detail: PRO_UI.proSummary }); } }, ...(this.plugin.pro ? sponsorsSettingItems(this.plugin.pro, PRO_UI) : []),
+   {
+    name: 'Pro catalog value',
+    visible: () => !this.plugin.pro || proNoticeKind(this.plugin.pro) === 'pitch',
+    render: (setting: Setting) => {
+     setting.settingEl.empty();
+     renderProValueCard(setting.settingEl, {
+      pluginId: 'task-format-bridge',
+      surface: 'settings',
+      detail: PRO_UI.proSummary,
+      proFeatures: [
+       'Run a folder-wide migration report across all notes in a folder.',
+       'See per-file conversion counts and exact reasons for skipped lines.',
+       'Jump straight from report rows to individual note conversion previews.',
+      ],
+     });
+    },
+   },
+   ...(this.plugin.pro ? sponsorsSettingItems(this.plugin.pro, PRO_UI) : []),
   ];
  }
 }
