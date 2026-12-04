@@ -56,4 +56,28 @@ describe('free preview and Pro report', () => {
   vi.spyOn(p.app.workspace, 'getActiveViewOfType').mockReturnValue({ file: { path: 'Work/a.md' }, editor } as never);
   modal.apply(); expect(editor.transaction).toHaveBeenCalledOnce(); expect(editor.transaction.mock.calls[0]![0].changes).toEqual([{ from: { line: 0, ch: 0 }, to: { line: 0, ch: 21 }, text: '- [ ] A [due:: 2026-10-18]' }]);
  });
+ it('normalizes Windows backslash paths, null folders, and NaN stat sizes in scan', async () => {
+  bindPro({ isPro: () => true, onChange: () => () => undefined } as never);
+  const p = new TaskFormatBridgePlugin(App.createConfigured__({ files: { 'Work/Sub/a.md': '- [ ] A 📅 2026-10-18', 'Other/b.md': '- [ ] B 📅 2026-10-18' } }) as never, manifest as never);
+  const sub = await p.scan('Work\\Sub', 'dataview');
+  expect(sub.rows.map((r) => r.path)).toEqual(['Work/Sub/a.md']);
+  const root = await p.scan(null as unknown as string, 'dataview');
+  expect(root.rows.map((r) => r.path)).toEqual(['Other/b.md', 'Work/Sub/a.md']);
+  vi.spyOn(p.app.vault, 'getMarkdownFiles').mockReturnValue([{ path: 'Work/Sub/a.md', stat: { size: Number.NaN } }] as never);
+  vi.spyOn(p.app.vault, 'cachedRead').mockResolvedValue('- [ ] A 📅 2026-10-18');
+  const nanSize = await p.scan('Work', 'dataview');
+  expect(nanSize.rows[0]!.changes).toBe(1);
+ });
+ it('clears pro and closes tracked modals on onunload', async () => {
+  const p = make();
+  await p.onload();
+  const editor = { getValue: () => '- [ ] A 📅 2026-10-18' };
+  const modal = new ConversionModal(p, editor as never, 'Work/a.md', 'dataview');
+  const closeSpy = vi.spyOn(modal, 'close');
+  p.track(modal);
+  expect(p.pro).not.toBeNull();
+  p.onunload();
+  expect(closeSpy).toHaveBeenCalledOnce();
+  expect(p.pro).toBeNull();
+ });
 });

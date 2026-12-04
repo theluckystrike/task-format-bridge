@@ -30,7 +30,7 @@ export default class TaskFormatBridgePlugin extends Plugin {
    void pro.refresh(); this.registerInterval(window.setInterval(() => void pro.refresh(), 6 * 60 * 60 * 1000));
   });
  }
- track(modal: Modal): void { for (const old of this.modals) old.close(); this.modals.add(modal); modal.open(); }
+ track(modal: Modal): void { for (const old of [...this.modals]) old.close(); this.modals.add(modal); modal.open(); }
  forget(modal: Modal): void { this.modals.delete(modal); }
  preview(editor: Editor, target: Format): void {
   const view = this.app.workspace.getActiveViewOfType(MarkdownView);
@@ -38,20 +38,27 @@ export default class TaskFormatBridgePlugin extends Plugin {
  }
  async scan(folder: string, target: Format): Promise<{ rows: FileReport[]; limited: boolean }> {
   if (!isPro()) throw new Error('Pro is required for folder reports.');
-  folder = normalizePath(folder.trim());
-  if (folder === '/') folder = '';
+  const rawFolder = typeof folder === 'string' ? folder.replace(/\\/g, '/').trim() : '';
+  folder = rawFolder ? normalizePath(rawFolder) : '';
+  if (folder === '/' || folder === '.') folder = '';
   const rows: FileReport[] = []; let total = 0, limited = false;
   const files = this.app.vault.getMarkdownFiles().filter((f) => !folder || f.path.startsWith(folder + '/')).sort((a, b) => a.path.localeCompare(b.path));
   for (const file of files) {
    if (!isPro() || this.unloaded) throw new Error('Report stopped.');
    if (rows.length >= 500 || total >= 5_000_000) { limited = true; break; }
-   if (file.stat.size > MAX_CHARS) { rows.push({ path: file.path, changes: 0, warnings: [{ line: 1, reason: 'File exceeds the scan size limit.' }] }); continue; }
+   if (typeof file.stat?.size === 'number' && Number.isFinite(file.stat.size) && file.stat.size > MAX_CHARS) { rows.push({ path: file.path, changes: 0, warnings: [{ line: 1, reason: 'File exceeds the scan size limit.' }] }); continue; }
    try { const text = await this.app.vault.cachedRead(file); if (total + text.length > 5_000_000) { limited = true; break; } total += text.length; const r = convert(text, target); rows.push({ path: file.path, changes: r.changes.length, warnings: r.warnings }); }
    catch { rows.push({ path: file.path, changes: 0, warnings: [{ line: 1, reason: 'File could not be read.' }] }); }
   }
   return { rows, limited };
  }
- onunload(): void { this.unloaded = true; for (const modal of this.modals) modal.close(); this.modals.clear(); resetPro(); }
+ onunload(): void {
+  this.unloaded = true;
+  for (const modal of [...this.modals]) modal.close();
+  this.modals.clear();
+  this.pro = null;
+  resetPro();
+ }
 }
 export class ConversionModal extends Modal {
  readonly before: string;
@@ -92,7 +99,8 @@ export class FolderReportModal extends Modal {
   new Setting(controls).addButton((b) => b.setButtonText('Scan folder').setCta().onClick(async () => {
    if (!isPro()) { results.setText('Pro is required for this report.'); return; }
    if (folder.split(/[\\/]/).includes('..')) { results.setText('Use a folder path inside the vault.'); return; }
-   const path = folder.trim() ? normalizePath(folder.trim()) : ''; const gen = ++this.generation; const format = target; results.setText('Reading notes…'); b.setDisabled(true);
+   const cleanFolder = folder.replace(/\\/g, '/').trim();
+   const path = cleanFolder ? normalizePath(cleanFolder) : ''; const gen = ++this.generation; const format = target; results.setText('Reading notes…'); b.setDisabled(true);
    try {
     const report = await this.plugin.scan(path, format); if (gen !== this.generation || !isPro()) return; results.empty();
     results.createEl('p', { text: `${report.rows.length} notes · ${report.rows.reduce((n, r) => n + r.changes, 0)} convertible lines · ${report.rows.reduce((n, r) => n + r.warnings.length, 0)} skipped lines${report.limited ? ' · Scan limit reached; report is incomplete.' : ''}` });

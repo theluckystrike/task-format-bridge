@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import vectors from './vectors/task-format-bridge.json';
-import { convert, MAX_CHARS, type Format } from '../src/convert';
+import { convert, isDate, MAX_CHARS, type Format } from '../src/convert';
 describe('golden acceptance vectors', () => {
  for (const c of vectors.cases) it(c.name, () => {
   const [text, target] = c.args as [string, Format]; const r = convert(text, target);
@@ -70,5 +70,20 @@ describe('review regressions', () => {
  it('does not treat a numeric hashtag as a tag', () => {
   const source = '- [ ] Task 📅 2024-01-01 #123';
   expect(convert(source, 'dataview')).toMatchObject({ text: source, changes: [], warnings: [{ line: 1 }] });
+ });
+ it('handles null, empty, BOM on line 1, and lone CR line endings safely', () => {
+  expect(isDate(null as unknown as string)).toBe(false);
+  expect(convert(null as unknown as string, 'dataview')).toEqual({ text: '', changes: [], warnings: [] });
+  expect(convert('', 'emoji')).toEqual({ text: '', changes: [], warnings: [] });
+  const bomTask = '\uFEFF- [ ] First 📅 2026-10-18\r\n- [ ] Second 📅 2026-10-19';
+  expect(convert(bomTask, 'dataview')).toMatchObject({
+   text: '\uFEFF- [ ] First [due:: 2026-10-18]\r\n- [ ] Second [due:: 2026-10-19]',
+   changes: [
+    { line: 1, before: '\uFEFF- [ ] First 📅 2026-10-18', after: '\uFEFF- [ ] First [due:: 2026-10-18]' },
+    { line: 2, before: '- [ ] Second 📅 2026-10-19', after: '- [ ] Second [due:: 2026-10-19]' },
+   ],
+   warnings: [],
+  });
+  expect(convert('- [ ] A 📅 2026-10-18\r- [ ] B 📅 2026-10-19', 'dataview').text).toBe('- [ ] A [due:: 2026-10-18]\r- [ ] B [due:: 2026-10-19]');
  });
 });

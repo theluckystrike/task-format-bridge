@@ -10,7 +10,7 @@ const KEYS = Object.keys(SYMBOLS).concat('priority');
 const KNOWN = /(?:🛫|⏳|⌛|📅|📆|🗓|➕|✅|❌|🔁|🏁|🆔|⛔|🔺|⏫|🔼|🔽|⏬|[[(]\s*(?:start|scheduled|due|created|completion|cancelled|repeat|onCompletion|id|dependsOn|priority)\s*::)/u;
 export const MAX_CHARS = 1_000_000;
 export function isDate(value: string): boolean {
- if (!/^[1-9]\d{3}-\d{2}-\d{2}$/.test(value)) return false;
+ if (typeof value !== 'string' || !/^[1-9]\d{3}-\d{2}-\d{2}$/.test(value)) return false;
  const d = new Date(value + 'T00:00:00Z');
  return !Number.isNaN(d.valueOf()) && d.toISOString().slice(0, 10) === value;
 }
@@ -78,16 +78,19 @@ function indentation(text: string): number {
 }
 export function convert(markdown: string, target: Format): Conversion {
  if (target !== 'emoji' && target !== 'dataview') throw new Error('Unknown task format');
+ if (typeof markdown !== 'string' || !markdown) return { text: '', changes: [], warnings: [] };
  if (markdown.length > MAX_CHARS) return { text: markdown, changes: [], warnings: [{ line: 1, reason: 'Note exceeds the 1,000,000 character limit.' }] };
  const parts = markdown.split(/(\r\n|\n|\r)/), changes: Change[] = [], warnings: Warning[] = [];
  let yaml = false, fence = '', fenceSize = 0, comment: Comment = '', quoteDepth = 0;
  const parents: number[] = [];
  for (let n = 0; n < parts.length; n += 2) {
   const before = parts[n]!, line = n / 2 + 1;
-  if (n === 0 && /^\uFEFF?---\s*$/.test(before)) { yaml = true; continue; }
-  if (yaml) { if (/^(---|\.\.\.)\s*$/.test(before)) yaml = false; continue; }
+  const bom = n === 0 && before.startsWith('\uFEFF') ? '\uFEFF' : '';
+  const lineText = bom ? before.slice(1) : before;
+  if (n === 0 && /^---\s*$/.test(lineText)) { yaml = true; continue; }
+  if (yaml) { if (/^(---|\.\.\.)\s*$/.test(lineText)) yaml = false; continue; }
   // Quoted fences use the same blockquote-prefix removal as quoted task lines.
-  let plain = before, depth = 0;
+  let plain = lineText, depth = 0;
   while (/^ {0,3}>[\t ]?/.test(plain)) { plain = plain.replace(/^ {0,3}>[\t ]?/, ''); depth++; }
   if (depth !== quoteDepth) { parents.length = 0; quoteDepth = depth; }
   const fenceText = fence ? plain : plain.replace(/^[\t ]*(?:[-+*]|\d+[.)])[\t ]+/, '');
@@ -100,7 +103,7 @@ export function convert(markdown: string, target: Format): Conversion {
   if (fence) continue;
   const wasComment = !!comment, parsed = comments(plain, comment); comment = parsed.state;
   if (parsed.touched) {
-   if (!wasComment && /^(?:[\t ]*>[\t ]*)*[\t ]*(?:[-+*]|\d+[.)])[\t ]+\[[^\]\r\n]\][\t ]+/.test(before) && KNOWN.test(before)) warnings.push({ line, reason: 'Comment on task line. Line kept.' });
+   if (!wasComment && /^(?:[\t ]*>[\t ]*)*[\t ]*(?:[-+*]|\d+[.)])[\t ]+\[[^\]\r\n]\][\t ]+/.test(lineText) && KNOWN.test(lineText)) warnings.push({ line, reason: 'Comment on task line. Line kept.' });
    continue;
   }
   const list = /^([\t ]*)(?:[-+*]|\d+[.)])[\t ]+/.exec(plain);
@@ -108,7 +111,7 @@ export function convert(markdown: string, target: Format): Conversion {
   while (parents.length && parents[parents.length - 1]! >= indent && (list || plain.trim())) parents.pop();
   const nested = parents.length > 0;
   if (list && (indent < 4 || nested)) parents.push(indent);
-  const task = /^((?:[\t ]*>[\t ]*)*[\t ]*(?:[-+*]|\d+[.)])[\t ]+\[[^\]\r\n]\][\t ]+)(.*)$/.exec(before);
+  const task = /^((?:[\t ]*>[\t ]*)*[\t ]*(?:[-+*]|\d+[.)])[\t ]+\[[^\]\r\n]\][\t ]+)(.*)$/.exec(lineText);
   if (!task) continue;
   if (indent >= 4 && !nested) { if (KNOWN.test(task[2]!)) warnings.push({ line, reason: 'Deep indentation can be code. Line kept.' }); continue; }
   let body = task[2]!, tail = '';
@@ -134,7 +137,7 @@ export function convert(markdown: string, target: Format): Conversion {
   }
   if (KNOWN.test(body)) problem = 'Field occurs inside the description, code, or unsupported syntax. Line kept.';
   if (problem) { warnings.push({ line, reason: problem }); continue; }
-  const after = task[1]! + body + tokens.map((t) => t.space + render(t, target)).join('') + tail;
+  const after = bom + task[1]! + body + tokens.map((t) => t.space + render(t, target)).join('') + tail;
   if (after !== before) { parts[n] = after; changes.push({ line, before, after }); }
  }
  return { text: parts.join(''), changes, warnings };
