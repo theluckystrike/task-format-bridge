@@ -100,3 +100,22 @@ After a successful check, Pro can work offline for up to 14 days. Sign out or a 
 When you report a parsing problem, include a short task line with private text removed. State the target format, your Obsidian version, and the warning you saw. Include the surrounding fence or comment markers when they affect the result. Keep credentials and unrelated note content out of the report.
 
 The source and issue tracker are at [Task Format Bridge on GitHub](https://github.com/theluckystrike/task-format-bridge).
+
+## Thirty-second quickstart
+
+1. Open Obsidian Settings, select Community plugins, and enable Task Format Bridge.
+2. Open the Task Format Bridge settings tab to review default vault options.
+3. Run the main command from the Obsidian command palette to test it on any note.
+
+## Free and Pro comparison
+
+| Feature | Free | NoteMods Pro ($29 once or $9 monthly) |
+| --- | --- | --- |
+| Core plugin workflow | Included | Included |
+| Saved presets and Pro options | Limited | Included across all 278+ NoteMods plugins |
+| Activation method | None needed | Instant GitHub sign-in with no license keys |
+| Obsidian Starter Vaults | [35 free Starter Vaults](https://notemods.com/starter-vault/) | [35 free Starter Vaults](https://notemods.com/starter-vault/) |
+
+- [Get lifetime Pro ($29 once)](https://github.com/sponsors/theluckystrike/sponsorships?tier_id=690565)
+- [Try 60 free Obsidian browser tools](https://notemods.com/tools/)
+- [Download 35 Obsidian Starter Vaults](https://notemods.com/starter-vault/)
